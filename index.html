@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tender Pipeline</title>
+    <meta name="theme-color" content="#1e3a5f" />
+    <link rel="manifest" href="manifest.json" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3/lib/msal-browser.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+        }
+
+        :root {
+            --bg-primary: #f0f4fa;
+            --bg-card: #ffffff;
+            --bg-header: #ffffff;
+            --bg-table: #ffffff;
+            --bg-stats: #f8faff;
+            --bg-footer: #f2f6fd;
+            --bg-modal: #ffffff;
+            --bg-input: #ffffff;
+            --bg-tab: #f0f3f8;
+            --bg-tab-active: #1e3a5f;
+            --bg-badge: #e9eff8;
+            --bg-hover: #f9fcff;
+            --text-primary: #1a2a3f;
+            --text-secondary: #4a5b70;
+            --text-muted: #6b7f96;
+            --border-color: #e9edf4;
+            --border-light: #eaeef4;
+            --border-input: #dce3ed;
+            --shadow: 0 20px 50px rgba(0, 20, 30, 0.12);
+            --shadow-modal: 0 30px 60px rgba(0, 0, 0, 0.3);
+            --onedrive-bg: #0078d4;
+            --onedrive-text: #ffffff;
+            --scrollbar-track: #f0f4fa;
+            --scrollbar-thumb: #c0cbd8;
+            --success: #1a7a4a;
+            --danger: #b33c3c;
+            --warning: #d47a0e;
+            --info: #0078d4;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+            transition: background-color 0.3s ease, color 0.2s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        body { background: var(--bg-primary); min-height: 100vh; padding: 1.5rem; color: var(--text-primary); }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: var(--scrollbar-track); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 10px; }
+
+        .global-loading { position: fixed; inset: 0; background: rgba(13,26,43,0.55); display: flex; align-items: center; justify-content: center; z-index: 2000; color: white; font-size: 1rem; gap: 12px; text-align:center; }
+        .global-loading.hidden { display: none; }
+
+        .login-container { max-width: 460px; margin: 2rem auto; padding: 2.5rem; background: var(--bg-card); border-radius: 28px; box-shadow: var(--shadow); text-align: center; }
+        .login-container .logo-preview { width: 80px; height: 80px; border-radius: 20px; margin: 0 auto 1rem; background: var(--bg-stats); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+        .login-container .logo-preview img { width: 100%; height: 100%; object-fit: cover; }
+        .login-container .logo-preview i { font-size: 2.8rem; color: #0a5c8c; }
+        .login-container h2 { margin-bottom: 0.3rem; color: var(--text-primary); }
+        .login-container .subtitle { color: var(--text-secondary); margin-bottom: 1.8rem; font-size: 0.95rem; }
+        .login-error { color: var(--danger); font-size: 0.85rem; margin: 0.8rem 0; display: none; }
+        .btn { padding: 0.6rem 1.4rem; border-radius: 60px; border: none; font-weight: 600; font-size: 0.9rem; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; transition: 0.2s; text-decoration: none; }
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+        .btn-microsoft { background: var(--onedrive-bg); color: #fff; width: 100%; justify-content: center; padding: 0.8rem 1.4rem; font-size: 1rem; box-shadow: 0 4px 10px rgba(0,120,212,0.3); }
+        .btn-microsoft:hover { background: #005fa3; transform: translateY(-2px); }
+        .btn-primary { background: var(--info); color: white; box-shadow: 0 4px 10px rgba(0, 120, 212, 0.25); }
+        .btn-primary:hover { background: #005fa3; transform: translateY(-2px); }
+        .btn-success { background: var(--success); color: white; box-shadow: 0 4px 10px rgba(26, 122, 74, 0.25); }
+        .btn-success:hover { background: #0f6a3b; transform: translateY(-2px); }
+        .btn-outline { background: transparent; color: var(--text-primary); border: 2px solid var(--border-input); }
+        .btn-outline:hover { background: var(--bg-stats); }
+        .btn-danger-outline { background: transparent; color: var(--danger); border: 2px solid #f0d0d0; }
+        .btn-danger-outline:hover { background: #fff0f0; }
+        .btn-admin { background: #2d3f55; color: white; }
+        .btn-admin:hover { background: #1a2a3f; }
+        .btn-logout { background: var(--danger); color: white; }
+        .btn-logout:hover { background: #8a2a2a; }
+        .security-note { font-size: 0.75rem; color: var(--text-muted); text-align: center; margin-top: 1.2rem; line-height: 1.5; }
+
+        .app-container { max-width: 1600px; margin: 0 auto; background: var(--bg-card); border-radius: 28px; box-shadow: var(--shadow); padding: 2rem; }
+        .header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-bottom: 2rem; padding-bottom: 1.2rem; border-bottom: 2px solid var(--border-color); }
+        .header-left { display: flex; align-items: center; gap: 14px; }
+        .header-left .logo-container { width: 60px; height: 60px; border-radius: 18px; background: var(--bg-stats); display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0; border: 2px solid var(--border-light); }
+        .header-left .logo-container img { width: 100%; height: 100%; object-fit: cover; }
+        .header-left .logo-container i { font-size: 2.2rem; color: #0a5c8c; }
+        .header-left h1 { font-weight: 700; font-size: 2rem; color: var(--text-primary); }
+        .header-left h1 .company-name { display: block; font-weight: 400; font-size: 0.85rem; color: var(--text-secondary); margin-top: 2px; }
+        .sync-badge { display: inline-flex; align-items:center; gap:6px; background: #e4f0e8; color: var(--success); font-size: 0.7rem; padding: 0.15rem 0.7rem; border-radius: 30px; font-weight: 600; margin-left: 8px; vertical-align: middle; }
+        .sync-badge.syncing { background: #fff3d6; color: var(--warning); }
+        .sync-badge.error { background: #f0d0d0; color: var(--danger); }
+        .header-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+        .user-badge { background: var(--bg-badge); color: var(--text-primary); padding: 0.4rem 1rem; border-radius: 60px; font-size: 0.85rem; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; }
+        .user-badge i { color: var(--info); }
+
+        .tabs { display: flex; gap: 0.5rem; margin-bottom: 2rem; border-bottom: 2px solid var(--border-color); padding-bottom: 0.5rem; flex-wrap: wrap; }
+        .tab-btn { padding: 0.7rem 1.8rem; border: none; background: transparent; font-weight: 600; color: var(--text-secondary); border-radius: 40px; cursor: pointer; transition: 0.15s; font-size: 0.95rem; }
+        .tab-btn:hover { background: var(--bg-tab); }
+        .tab-btn.active { background: var(--bg-tab-active); color: white; box-shadow: 0 4px 10px rgba(30, 58, 95, 0.2); }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.2rem; margin-bottom: 2rem; }
+        .stat-card { background: var(--bg-stats); padding: 1.2rem 1.5rem; border-radius: 16px; border: 1px solid var(--border-light); }
+        .stat-card .label { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-secondary); font-weight: 600; }
+        .stat-card .value { font-size: 2rem; font-weight: 700; color: var(--text-primary); margin-top: 4px; }
+        .stat-card .value.green { color: var(--success); }
+        .stat-card .value.blue { color: var(--info); }
+        .stat-card .value.orange { color: var(--warning); }
+        .stat-card .value.red { color: var(--danger); }
+
+        .table-wrapper { overflow-x: auto; border-radius: 16px; border: 1px solid var(--border-light); background: var(--bg-table); }
+        table { width: 100%; border-collapse: collapse; font-size: 0.9rem; min-width: 1000px; }
+        th { text-align: left; padding: 0.9rem 1rem; background: var(--bg-stats); color: var(--text-primary); font-weight: 600; border-bottom: 2px solid var(--border-color); white-space: nowrap; }
+        td { padding: 0.8rem 1rem; border-bottom: 1px solid var(--border-light); vertical-align: middle; color: var(--text-primary); }
+        tr:hover td { background-color: var(--bg-hover); }
+
+        .status-badge { display: inline-block; padding: 0.2rem 1rem; border-radius: 60px; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.3px; }
+        .status-sourced { background: #e3ecfa; color: #004a8f; }
+        .status-go { background: #d4e8f7; color: #005a9e; }
+        .status-prequal { background: #d4f0f7; color: #006b7a; }
+        .status-bidprep { background: #fff3d6; color: #a86b00; }
+        .status-submitted { background: #d7f0e0; color: #0a6e3c; }
+        .status-clarification { background: #f0e6d7; color: #8a6a00; }
+        .status-won { background: #c8e6d0; color: #0a5c2e; }
+        .status-lost { background: #f0d0d0; color: #8a2a2a; }
+        .status-withdrawn { background: #eaeef4; color: #4b5f74; }
+
+        .action-icons i { margin: 0 4px; color: var(--text-secondary); font-size: 1rem; cursor: pointer; padding: 5px; border-radius: 30px; transition: 0.1s; }
+        .action-icons i:hover { background: var(--bg-tab); color: #0b3a5e; }
+        .action-icons i.fa-trash-alt:hover { background: #f0d0d0; color: var(--danger); }
+
+        .file-upload-cell { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .file-upload-cell .file-name { font-size: 0.75rem; color: var(--text-secondary); max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .file-upload-cell .file-size { font-size: 0.65rem; color: var(--text-muted); }
+        .file-upload-cell .upload-btn { background: var(--bg-badge); border: none; padding: 0.2rem 0.8rem; border-radius: 30px; font-size: 0.7rem; cursor: pointer; color: var(--text-primary); font-weight: 600; transition: 0.15s; }
+        .file-upload-cell .upload-btn:hover { background: var(--bg-tab); }
+
+        .empty-state { text-align: center; padding: 3rem; color: var(--text-secondary); }
+        .empty-state i { font-size: 3rem; color: var(--text-muted); margin-bottom: 1rem; }
+
+        .footer-note { margin-top: 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; font-size: 0.85rem; color: var(--text-secondary); background: var(--bg-footer); padding: 0.8rem 1.5rem; border-radius: 60px; }
+
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 20, 30, 0.5); backdrop-filter: blur(4px); align-items: center; justify-content: center; z-index: 999; }
+        .modal-overlay.show { display: flex; }
+        .modal-box { background: var(--bg-modal); max-width: 550px; width: 95%; max-height: 80vh; overflow-y: auto; padding: 2rem; border-radius: 28px; box-shadow: var(--shadow-modal); }
+        .modal-box h3 { font-size: 1.4rem; margin-bottom: 0.5rem; color: var(--text-primary); }
+        .modal-box .close-modal { float: right; border: none; background: none; font-size: 1.5rem; cursor: pointer; color: var(--text-secondary); }
+        .modal-box .field { margin: 1rem 0; }
+        .modal-box .field label { display: block; font-weight: 600; font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 4px; }
+        .modal-box .field input, .modal-box .field select, .modal-box .field textarea {
+            width: 100%; padding: 0.6rem 1rem; border: 2px solid var(--border-input); border-radius: 12px;
+            font-size: 0.9rem; background: var(--bg-input); color: var(--text-primary); font-family: inherit;
+        }
+        .modal-box .field input:focus, .modal-box .field select:focus, .modal-box .field textarea:focus { border-color: var(--info); outline: none; }
+        .field-hint { font-size: 0.72rem; color: var(--text-muted); margin-top: 4px; display: block; }
+        .remove-file { cursor: pointer; color: var(--danger); font-weight: bold; margin-left: 5px; }
+
+        @media (max-width: 700px) {
+            .app-container { padding: 1rem; }
+            .header { flex-direction: column; align-items: flex-start; gap: 1rem; }
+            .stats-grid { grid-template-columns: repeat(2, 1fr); }
+            .login-container { margin: 1rem; padding: 1.5rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="global-loading" id="globalLoading">
+        <div><i class="fas fa-circle-notch fa-spin"></i> <span id="globalLoadingText">Loading…</span></div>
+    </div>
+
+    <!-- ===== SIGN-IN SCREEN ===== -->
+    <div id="loginScreen">
+        <div class="login-container">
+            <div class="logo-preview" id="loginLogo"><i class="fas fa-hard-hat"></i></div>
+            <h2 id="loginCompanyName">Tender Pipeline</h2>
+            <div class="subtitle">Data is stored in your team's OneDrive</div>
+
+            <div class="login-error" id="loginError"></div>
+
+            <button class="btn btn-microsoft" id="signInBtn" onclick="signIn()">
+                <i class="fab fa-microsoft"></i> Sign in with Microsoft
+            </button>
+
+            <div class="security-note">
+                <i class="fas fa-info-circle"></i> Sign in with the shared team Microsoft account.
+                Everyone who signs in with the same account sees the same tender data, synced through OneDrive.
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== MAIN APP ===== -->
+    <div id="mainApp" style="display:none;">
+        <div class="app-container">
+            <div class="header">
+                <div class="header-left">
+                    <div class="logo-container" id="headerLogo"><i class="fas fa-hard-hat"></i></div>
+                    <div>
+                        <h1>
+                            Tender Pipeline
+                            <span class="company-name" id="headerCompanyName">Construction Co.</span>
+                            <span class="sync-badge" id="syncBadge"><i class="fas fa-check-circle"></i> Synced</span>
+                        </h1>
+                    </div>
+                </div>
+                <div class="header-actions">
+                    <span class="user-badge"><i class="fab fa-microsoft"></i> <span id="currentUserDisplay">User</span></span>
+                    <button class="btn btn-admin" onclick="openAdminPanel()"><i class="fas fa-cog"></i> Admin</button>
+                    <button class="btn btn-success" onclick="exportExcel()"><i class="fas fa-file-excel"></i> Export</button>
+                    <button class="btn btn-primary" onclick="document.getElementById('fileInput').click()"><i class="fas fa-upload"></i> Import</button>
+                    <input type="file" id="fileInput" accept=".xlsx,.xls" style="display:none" onchange="importExcel(event)" />
+                    <button class="btn btn-primary" onclick="openAddModal()"><i class="fas fa-plus"></i> New Tender</button>
+                    <button class="btn btn-logout" onclick="handleSignOut()"><i class="fas fa-sign-out-alt"></i></button>
+                </div>
+            </div>
+
+            <div class="tabs">
+                <button class="tab-btn active" data-tab="dashboard" onclick="switchTab('dashboard')"><i class="fas fa-chart-pie"></i> Dashboard</button>
+                <button class="tab-btn" data-tab="tenderlog" onclick="switchTab('tenderlog')"><i class="fas fa-list"></i> Tender Log</button>
+            </div>
+
+            <div id="dashboard" class="tab-content active">
+                <div class="stats-grid">
+                    <div class="stat-card"><div class="label">Total Pipeline Value</div><div class="value blue" id="statPipelineValue">R0</div></div>
+                    <div class="stat-card"><div class="label">Tenders Won</div><div class="value green" id="statWon">0</div></div>
+                    <div class="stat-card"><div class="label">Active Tenders</div><div class="value" id="statActive">0</div></div>
+                    <div class="stat-card"><div class="label">Win Rate</div><div class="value orange" id="statWinRate">0%</div></div>
+                    <div class="stat-card"><div class="label">Deadlines in 7 Days</div><div class="value red" id="statDeadlines">0</div></div>
+                    <div class="stat-card"><div class="label">Bid Prep Overdue</div><div class="value red" id="statOverdue">0</div></div>
+                </div>
+                <div style="background:var(--bg-stats); border-radius:16px; padding:1.5rem; border:1px solid var(--border-light);">
+                    <h4 style="margin-bottom:1rem; color:var(--text-primary);"><i class="fas fa-filter"></i> Status Breakdown</h4>
+                    <div id="statusBreakdown" style="display:flex; flex-wrap:wrap; gap:1rem 2rem;"></div>
+                </div>
+            </div>
+
+            <div id="tenderlog" class="tab-content">
+                <div style="margin-bottom:1rem; display:flex; gap:0.8rem; flex-wrap:wrap;">
+                    <input type="text" id="searchInput" placeholder="Search tenders..." style="padding:0.5rem 1rem; border:2px solid var(--border-input); border-radius:40px; font-size:0.9rem; flex:1; min-width:200px; background:var(--bg-input); color:var(--text-primary);" oninput="renderTenderLog()" />
+                    <select id="statusFilter" onchange="renderTenderLog()" style="padding:0.5rem 1rem; border:2px solid var(--border-input); border-radius:40px; font-size:0.9rem; background:var(--bg-input); color:var(--text-primary);">
+                        <option value="all">All Statuses</option>
+                        <option value="Sourced/Identified">Sourced/Identified</option>
+                        <option value="Go/No-Go Review">Go/No-Go Review</option>
+                        <option value="Pre-Qualification">Pre-Qualification</option>
+                        <option value="Bid Preparation">Bid Preparation</option>
+                        <option value="Submitted">Submitted</option>
+                        <option value="Clarification/Q&A">Clarification/Q&A</option>
+                        <option value="Won">Won</option>
+                        <option value="Lost">Lost</option>
+                        <option value="Withdrawn">Withdrawn</option>
+                    </select>
+                </div>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Tender ID</th><th>Client</th><th>Project</th><th>Value (ZAR)</th>
+                                <th>Deadline</th><th>Days Left</th><th>Status</th><th>Bid Manager</th>
+                                <th>Final File</th><th style="text-align:center;">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tenderLogBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="footer-note">
+                <span><i class="fab fa-microsoft"></i> Stored in OneDrive: <span id="footerFileName">tender-data.json</span></span>
+                <span><i class="fas fa-list-ol"></i> <span id="rowCount">0</span> tenders · ZAR</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== MODALS ===== -->
+    <div class="modal-overlay" id="modal">
+        <div class="modal-box">
+            <button class="close-modal" onclick="closeModal()">&times;</button>
+            <h3 id="modalTitle">Add New Tender</h3>
+            <div id="modalBody"></div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="adminModal">
+        <div class="modal-box">
+            <button class="close-modal" onclick="closeAdminModal()">&times;</button>
+            <h3><i class="fas fa-cog"></i> Admin Settings</h3>
+            <div class="field">
+                <label><i class="fas fa-building"></i> Company Name</label>
+                <input type="text" id="adminCompanyName" placeholder="Enter company name" />
+            </div>
+            <div class="field">
+                <label><i class="fas fa-image"></i> Company Logo</label>
+                <input type="file" id="adminLogoUpload" accept=".png,.jpg,.jpeg,.gif,.svg" onchange="handleLogoUpload(this)" />
+                <span class="field-hint">Max 300KB</span>
+                <div style="margin-top:0.5rem;display:flex;gap:10px;align-items:center;">
+                    <span style="font-size:0.85rem;color:var(--text-secondary);">Preview:</span>
+                    <div style="width:50px;height:50px;border-radius:12px;background:var(--bg-stats);display:flex;align-items:center;justify-content:center;overflow:hidden;border:2px solid var(--border-light);" id="adminLogoPreview">
+                        <i class="fas fa-hard-hat" style="font-size:1.5rem;color:#0a5c8c;"></i>
+                    </div>
+                    <button class="btn btn-danger-outline" onclick="removeLogo()" style="padding:0.2rem 0.8rem;font-size:0.75rem;"><i class="fas fa-times"></i> Remove</button>
+                </div>
+            </div>
+            <div class="field-hint" style="margin-bottom:10px;">
+                <i class="fas fa-database"></i> Data file: <code>/Apps/TenderPipeline/tender-data.json</code> in this account's OneDrive.
+            </div>
+            <button class="btn btn-success" id="saveAdminBtn" onclick="saveAdminSettings()" style="width:100%;justify-content:center;margin-top:0.5rem;"><i class="fas fa-save"></i> Save Settings</button>
+        </div>
+    </div>
+
+    <input type="file" id="rowFileInput" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" style="display:none" />
+
+    <script>
+        // ============================================================
+        //  AUTH + STORAGE LAYER — real Microsoft sign-in via MSAL.js,
+        //  data stored as a JSON file in the signed-in account's OneDrive
+        //  app folder via Microsoft Graph. Whoever signs in with the same
+        //  Microsoft account, on any device, sees the same data — the sync
+        //  IS the OneDrive file, there's no separate custom backend.
+        //
+        //  >>> REQUIRED: paste your Azure app's Client ID below. <<<
+        //  See the setup guide for how to get one (free, ~5 minutes).
+        // ============================================================
+        const CLIENT_ID = "46d593d3-04e8-4591-893f-39db46c96b43";
+
+        const MAX_FILE_BYTES = 3 * 1024 * 1024;
+        const MAX_LOGO_BYTES = 300 * 1024;
+        const DATA_FILE = "tender-data.json";
+        const GRAPH_SCOPES = ["User.Read", "Files.ReadWrite.AppFolder"];
+
+        const msalConfig = {
+            auth: {
+                clientId: CLIENT_ID,
+                authority: "https://login.microsoftonline.com/common",
+                redirectUri: window.location.origin + window.location.pathname
+            },
+            cache: { cacheLocation: "localStorage", storeAuthStateInCookie: false }
+        };
+        let msalInstance = null;
+        let activeAccount = null;
+
+        const STATUS_CLASS_MAP = {
+            'Sourced/Identified': 'sourced', 'Go/No-Go Review': 'go', 'Pre-Qualification': 'prequal',
+            'Bid Preparation': 'bidprep', 'Submitted': 'submitted', 'Clarification/Q&A': 'clarification',
+            'Won': 'won', 'Lost': 'lost', 'Withdrawn': 'withdrawn'
+        };
+        function statusClass(status) { return 'status-' + (STATUS_CLASS_MAP[status] || 'sourced'); }
+
+        let currentAppData = { tenders: [], companyName: 'Construction Co.', logo: null };
+        let currentTenders = [];
+        let editingId = null;
+        let pendingFileUpload = null;
+        let currentFileTarget = null;
+
+        function setGlobalLoading(show, text) {
+            const el = document.getElementById('globalLoading');
+            document.getElementById('globalLoadingText').textContent = text || 'Loading…';
+            el.classList.toggle('hidden', !show);
+        }
+        function setSyncBadge(state) {
+            const el = document.getElementById('syncBadge');
+            if (!el) return;
+            el.classList.remove('syncing', 'error');
+            if (state === 'syncing') { el.classList.add('syncing'); el.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Saving…'; }
+            else if (state === 'error') { el.classList.add('error'); el.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Save failed'; }
+            else { el.innerHTML = '<i class="fas fa-check-circle"></i> Synced'; }
+        }
+
+        // ============================================================
+        //  MICROSOFT SIGN-IN
+        // ============================================================
+        async function initMsal() {
+            msalInstance = new msal.PublicClientApplication(msalConfig);
+            await msalInstance.initialize();
+            // Complete any redirect-based sign-in that's in progress
+            await msalInstance.handleRedirectPromise().catch(() => null);
+            const accounts = msalInstance.getAllAccounts();
+            if (accounts.length > 0) {
+                activeAccount = accounts[0];
+                msalInstance.setActiveAccount(activeAccount);
+            }
+        }
+
+        async function signIn() {
+            if (CLIENT_ID.startsWith("PASTE_YOUR")) {
+                showLoginError("This app hasn't been configured yet — an Azure Client ID needs to be added to the code before sign-in will work.");
+                return;
+            }
+            const btn = document.getElementById('signInBtn');
+            btn.disabled = true;
+            try {
+                const result = await msalInstance.loginPopup({ scopes: GRAPH_SCOPES });
+                activeAccount = result.account;
+                msalInstance.setActiveAccount(activeAccount);
+                await afterSignIn();
+            } catch (err) {
+                console.error(err);
+                showLoginError('Sign-in failed or was cancelled. Please try again.');
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        async function handleSignOut() {
+            if (!confirm('Sign out?')) return;
+            try {
+                await msalInstance.logoutPopup({ postLogoutRedirectUri: window.location.origin + window.location.pathname });
+            } catch (e) { /* user may have closed the popup; sign out locally anyway */ }
+            activeAccount = null;
+            currentTenders = [];
+            currentAppData = { tenders: [], companyName: 'Construction Co.', logo: null };
+            document.getElementById('mainApp').style.display = 'none';
+            document.getElementById('loginScreen').style.display = 'block';
+        }
+
+        function showLoginError(msg) {
+            const el = document.getElementById('loginError');
+            el.textContent = msg;
+            el.style.display = 'block';
+        }
+
+        async function getAccessToken() {
+            const account = msalInstance.getActiveAccount();
+            if (!account) throw new Error('Not signed in');
+            try {
+                const res = await msalInstance.acquireTokenSilent({ scopes: GRAPH_SCOPES, account });
+                return res.accessToken;
+            } catch (e) {
+                const res = await msalInstance.acquireTokenPopup({ scopes: GRAPH_SCOPES });
+                return res.accessToken;
+            }
+        }
+
+        async function graphFetch(path, options = {}) {
+            const token = await getAccessToken();
+            const headers = Object.assign({}, options.headers || {}, { Authorization: 'Bearer ' + token });
+            return fetch('https://graph.microsoft.com/v1.0' + path, Object.assign({}, options, { headers }));
+        }
+
+        // ============================================================
+        //  ONEDRIVE DATA (app-scoped folder — this app can only see its
+        //  own folder in OneDrive, not the rest of the drive)
+        // ============================================================
+        async function loadAppData() {
+            const res = await graphFetch(`/me/drive/special/approot:/${DATA_FILE}:/content`);
+            if (res.status === 404) return { tenders: [], companyName: 'Construction Co.', logo: null };
+            if (!res.ok) throw new Error('Failed to load data from OneDrive (HTTP ' + res.status + ')');
+            return await res.json();
+        }
+        async function saveAppData(data) {
+            const res = await graphFetch(`/me/drive/special/approot:/${DATA_FILE}:/content`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            if (!res.ok) throw new Error('Failed to save data to OneDrive (HTTP ' + res.status + ')');
+        }
+        async function persist() {
+            setSyncBadge('syncing');
+            try {
+                currentAppData.tenders = currentTenders;
+                await saveAppData(currentAppData);
+                setSyncBadge('ok');
+            } catch (err) {
+                console.error(err);
+                setSyncBadge('error');
+                alert('⚠️ Could not save to OneDrive: ' + err.message + '\n\nYour change is kept locally in this session — try again, or check your connection.');
+            }
+        }
+
+        function safeFileKey(tenderId, fileName) {
+            return tenderId + '_' + fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
+        }
+        async function uploadTenderFile(tenderId, fileName, arrayBuffer) {
+            const key = safeFileKey(tenderId, fileName);
+            const res = await graphFetch(`/me/drive/special/approot:/files/${encodeURIComponent(key)}:/content`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/octet-stream' },
+                body: arrayBuffer
+            });
+            if (!res.ok) throw new Error('Upload failed (HTTP ' + res.status + ')');
+            return key;
+        }
+        async function downloadTenderFile(fileKey) {
+            const res = await graphFetch(`/me/drive/special/approot:/files/${encodeURIComponent(fileKey)}:/content`);
+            if (!res.ok) throw new Error('Download failed (HTTP ' + res.status + ')');
+            return await res.blob();
+        }
+        async function deleteTenderFile(fileKey) {
+            await graphFetch(`/me/drive/special/approot:/files/${encodeURIComponent(fileKey)}`, { method: 'DELETE' }).catch(() => {});
+        }
+
+        // ============================================================
+        //  APP LIFECYCLE
+        // ============================================================
+        async function afterSignIn() {
+            setGlobalLoading(true, 'Loading tender data from OneDrive…');
+            try {
+                currentAppData = await loadAppData();
+                currentTenders = currentAppData.tenders || [];
+
+                const companyName = currentAppData.companyName || 'Construction Co.';
+                document.getElementById('headerCompanyName').textContent = companyName;
+                document.getElementById('loginCompanyName').textContent = companyName;
+                document.getElementById('currentUserDisplay').textContent = activeAccount.username || activeAccount.name || 'Signed in';
+
+                const logoEl = document.getElementById('headerLogo');
+                logoEl.innerHTML = currentAppData.logo ? `<img src="${currentAppData.logo}" alt="Logo" />` : `<i class="fas fa-hard-hat"></i>`;
+
+                document.getElementById('loginScreen').style.display = 'none';
+                document.getElementById('mainApp').style.display = 'block';
+                setSyncBadge('ok');
+                renderDashboard();
+                renderTenderLog();
+                document.getElementById('rowCount').textContent = currentTenders.length;
+            } catch (err) {
+                console.error(err);
+                document.getElementById('loginScreen').style.display = 'block';
+                document.getElementById('mainApp').style.display = 'none';
+                showLoginError('Signed in, but could not load data from OneDrive: ' + err.message);
+            } finally {
+                setGlobalLoading(false);
+            }
+        }
+
+        // ============================================================
+        //  RENDER
+        // ============================================================
+        function renderDashboard() {
+            const totalValue = currentTenders.reduce((sum, t) => sum + t.value, 0);
+            const won = currentTenders.filter(t => t.status === 'Won');
+            const wonValue = won.reduce((s, t) => s + t.value, 0);
+            const active = currentTenders.filter(t => !['Won', 'Lost', 'Withdrawn'].includes(t.status));
+            const decided = currentTenders.filter(t => t.status === 'Won' || t.status === 'Lost');
+            const winRate = decided.length ? (won.length / decided.length * 100) : 0;
+
+            const today = new Date();
+            const sevenDays = new Date(today);
+            sevenDays.setDate(today.getDate() + 7);
+            const deadlinesSoon = currentTenders.filter(t => {
+                if (!t.deadline) return false;
+                const d = new Date(t.deadline);
+                return d >= today && d <= sevenDays && !['Won', 'Lost', 'Withdrawn'].includes(t.status);
+            });
+            const overdue = currentTenders.filter(t => t.deadline && t.status === 'Bid Preparation' && new Date(t.deadline) < today);
+
+            document.getElementById('statPipelineValue').textContent = 'R' + totalValue.toLocaleString('en-ZA');
+            document.getElementById('statWon').textContent = won.length + ' (R' + wonValue.toLocaleString('en-ZA') + ')';
+            document.getElementById('statActive').textContent = active.length;
+            document.getElementById('statWinRate').textContent = winRate.toFixed(1) + '%';
+            document.getElementById('statDeadlines').textContent = deadlinesSoon.length;
+            document.getElementById('statOverdue').textContent = overdue.length;
+
+            document.getElementById('statusBreakdown').innerHTML = Object.keys(STATUS_CLASS_MAP).map(s => {
+                const count = currentTenders.filter(t => t.status === s).length;
+                return `<span style="font-size:0.9rem;color:var(--text-primary);"><span class="status-badge ${statusClass(s)}">${s}</span> <strong>${count}</strong></span>`;
+            }).join('');
+        }
+
+        function renderTenderLog() {
+            const search = document.getElementById('searchInput').value.toLowerCase();
+            const filter = document.getElementById('statusFilter').value;
+            let filtered = currentTenders.filter(t => {
+                const matchSearch = t.id.toLowerCase().includes(search) || t.project.toLowerCase().includes(search) || t.client.toLowerCase().includes(search);
+                const matchStatus = filter === 'all' || t.status === filter;
+                return matchSearch && matchStatus;
+            });
+
+            const tbody = document.getElementById('tenderLogBody');
+            if (!filtered.length) {
+                tbody.innerHTML = `<tr><td colspan="10" class="empty-state"><i class="fas fa-inbox"></i><br>No tenders found. Click "New Tender" to add your first one!</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(t => {
+                const daysLeft = t.deadline ? Math.ceil((new Date(t.deadline) - new Date()) / 86400000) : null;
+                const hasFile = !!t.fileName;
+                const fileSizeKB = t.fileSize ? Math.round(t.fileSize / 1024) : 0;
+                return `<tr>
+                    <td><strong>${t.id}</strong></td>
+                    <td>${t.client}</td>
+                    <td>${t.project}</td>
+                    <td>R${t.value.toLocaleString('en-ZA')}</td>
+                    <td>${t.deadline || '-'}</td>
+                    <td>${daysLeft !== null ? daysLeft : '-'}</td>
+                    <td><span class="status-badge ${statusClass(t.status)}">${t.status}</span></td>
+                    <td>${t.manager || '-'}</td>
+                    <td>
+                        <div class="file-upload-cell">
+                            ${hasFile ?
+                                `<i class="fas fa-file-pdf" style="color:#b33c0e;"></i>
+                                <span class="file-name" title="${t.fileName}">${t.fileName.length > 15 ? t.fileName.substring(0, 15) + '...' : t.fileName}</span>
+                                <span class="file-size">(${fileSizeKB}KB)</span>
+                                <button class="upload-btn" onclick="downloadFileClick('${t.id}')"><i class="fas fa-download"></i></button>
+                                <button class="upload-btn" style="background:#f0d0d0;" onclick="removeFile('${t.id}')"><i class="fas fa-times"></i></button>` :
+                                `<button class="upload-btn" onclick="triggerFileUpload('${t.id}')"><i class="fas fa-upload"></i> Upload</button>`
+                            }
+                        </div>
+                    </td>
+                    <td class="action-icons" style="text-align:center;">
+                        <i class="fas fa-eye" onclick="viewTender('${t.id}')" title="View"></i>
+                        <i class="fas fa-pen" onclick="editTender('${t.id}')" title="Edit"></i>
+                        <i class="fas fa-trash-alt" onclick="deleteTender('${t.id}')" title="Delete"></i>
+                    </td>
+                </tr>`;
+            }).join('');
+        }
+
+        // ============================================================
+        //  TENDER CRUD
+        // ============================================================
+        function openAddModal() {
+            editingId = null; pendingFileUpload = null;
+            document.getElementById('modalTitle').textContent = 'Add New Tender';
+            document.getElementById('modalBody').innerHTML = buildFormHTML(null);
+            document.getElementById('modal').classList.add('show');
+        }
+        function editTender(id) {
+            const tender = currentTenders.find(t => t.id === id);
+            if (!tender) { alert('Tender not found!'); return; }
+            editingId = id; pendingFileUpload = null;
+            document.getElementById('modalTitle').textContent = 'Edit Tender';
+            document.getElementById('modalBody').innerHTML = buildFormHTML(tender);
+            document.getElementById('modal').classList.add('show');
+        }
+        function buildFormHTML(data) {
+            const statuses = Object.keys(STATUS_CLASS_MAP);
+            const d = data || {};
+            const hasFile = !!d.fileName;
+            const fileSizeKB = d.fileSize ? Math.round(d.fileSize / 1024) : 0;
+            return `
+                <div class="field"><label>Tender ID</label><input type="text" id="f_id" value="${d.id || ''}" ${data ? 'readonly' : ''} placeholder="T-2026-XXX" /></div>
+                <div class="field"><label>Client</label><input type="text" id="f_client" value="${d.client || ''}" placeholder="Client name" /></div>
+                <div class="field"><label>Project Name</label><input type="text" id="f_project" value="${d.project || ''}" placeholder="Project name" /></div>
+                <div class="field"><label>Est. Value (R)</label><input type="number" id="f_value" value="${d.value || ''}" placeholder="0" /></div>
+                <div class="field"><label>Submission Deadline</label><input type="date" id="f_deadline" value="${d.deadline || ''}" /></div>
+                <div class="field"><label>Status</label><select id="f_status">${statuses.map(s => `<option ${d.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+                <div class="field"><label>Bid Manager</label><input type="text" id="f_manager" value="${d.manager || ''}" placeholder="Manager name" /></div>
+                <div class="field"><label>Source</label><input type="text" id="f_source" value="${d.source || ''}" placeholder="Source" /></div>
+                <div class="field"><label>Bid Bond Req.</label><input type="text" id="f_bond" value="${d.bond || ''}" placeholder="Yes/No - amount" /></div>
+                <div class="field"><label>Site Visit Date</label><input type="date" id="f_sitevisit" value="${d.siteVisit || ''}" /></div>
+                <div class="field"><label>Q&A Deadline</label><input type="date" id="f_qadeadline" value="${d.qaDeadline || ''}" /></div>
+                <div class="field">
+                    <label>Final Scanned File (max 3MB)</label>
+                    <input type="file" id="f_file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" onchange="handleModalFileUpload(this)" />
+                    <span id="fileInfoDisplay" style="display:block;margin-top:4px;font-size:0.85rem;color:var(--text-secondary);">
+                        ${hasFile ? `📎 ${d.fileName} (${fileSizeKB}KB) <span onclick="removeModalFile()" class="remove-file">✕</span>` : 'No file selected'}
+                    </span>
+                </div>
+                <div class="field"><label>Outcome Notes</label><textarea id="f_notes" rows="2">${d.notes || ''}</textarea></div>
+                <button class="btn btn-success" id="saveTenderBtn" onclick="saveTender()" style="width:100%;justify-content:center;margin-top:0.5rem;">
+                    <i class="fas fa-save"></i> ${data ? 'Update' : 'Add'} Tender
+                </button>`;
+        }
+        function handleModalFileUpload(input) {
+            const file = input.files[0];
+            if (!file) return;
+            if (file.size > MAX_FILE_BYTES) { alert('File size exceeds the 3MB limit.'); input.value = ''; pendingFileUpload = null; return; }
+            file.arrayBuffer().then(buf => {
+                pendingFileUpload = { name: file.name, size: file.size, buffer: buf };
+                const infoSpan = document.getElementById('fileInfoDisplay');
+                if (infoSpan) infoSpan.innerHTML = `📎 ${file.name} (${Math.round(file.size / 1024)}KB) <span onclick="removeModalFile()" class="remove-file">✕</span>`;
+            });
+        }
+        function removeModalFile() {
+            pendingFileUpload = null;
+            const fi = document.getElementById('f_file'); if (fi) fi.value = '';
+            const infoSpan = document.getElementById('fileInfoDisplay'); if (infoSpan) infoSpan.textContent = 'No file selected';
+        }
+
+        async function saveTender() {
+            const id = document.getElementById('f_id')?.value?.trim() || '';
+            const client = document.getElementById('f_client')?.value?.trim() || '';
+            const project = document.getElementById('f_project')?.value?.trim() || '';
+            const value = parseFloat(document.getElementById('f_value')?.value) || 0;
+            const deadline = document.getElementById('f_deadline')?.value || '';
+            const status = document.getElementById('f_status')?.value || 'Sourced/Identified';
+            const manager = document.getElementById('f_manager')?.value?.trim() || '';
+            const source = document.getElementById('f_source')?.value?.trim() || '';
+            const bond = document.getElementById('f_bond')?.value?.trim() || '';
+            const siteVisit = document.getElementById('f_sitevisit')?.value || '';
+            const qaDeadline = document.getElementById('f_qadeadline')?.value || '';
+            const notes = document.getElementById('f_notes')?.value?.trim() || '';
+
+            if (!id) { alert('❌ Tender ID is required'); return; }
+            if (!client) { alert('❌ Client name is required'); return; }
+            if (!project) { alert('❌ Project name is required'); return; }
+            if (value <= 0) { alert('❌ Please enter a valid value greater than 0'); return; }
+            if (!editingId && currentTenders.some(t => t.id === id)) { alert('❌ Tender ID "' + id + '" already exists!'); return; }
+
+            const tenderData = { id: editingId || id, client, project, value, deadline, status, manager, source, bond, siteVisit, qaDeadline, notes, fileName: '', fileSize: 0, fileKey: '' };
+            if (editingId && !pendingFileUpload) {
+                const existing = currentTenders.find(t => t.id === editingId);
+                if (existing) { tenderData.fileName = existing.fileName || ''; tenderData.fileSize = existing.fileSize || 0; tenderData.fileKey = existing.fileKey || ''; }
+            }
+
+            const btn = document.getElementById('saveTenderBtn');
+            if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Saving…'; }
+
+            try {
+                if (pendingFileUpload) {
+                    const key = await uploadTenderFile(tenderData.id, pendingFileUpload.name, pendingFileUpload.buffer);
+                    tenderData.fileName = pendingFileUpload.name;
+                    tenderData.fileSize = pendingFileUpload.size;
+                    tenderData.fileKey = key;
+                }
+                if (editingId) {
+                    const index = currentTenders.findIndex(t => t.id === editingId);
+                    if (index !== -1) currentTenders[index] = tenderData;
+                } else {
+                    currentTenders.push(tenderData);
+                }
+                await persist();
+                closeModal();
+            } catch (err) {
+                alert('❌ Could not save: ' + err.message);
+            } finally {
+                pendingFileUpload = null; editingId = null;
+                if (btn) btn.disabled = false;
+                renderDashboard(); renderTenderLog();
+                document.getElementById('rowCount').textContent = currentTenders.length;
+            }
+        }
+
+        async function deleteTender(id) {
+            if (!confirm(`⚠️ Are you sure you want to delete tender ${id}?`)) return;
+            const index = currentTenders.findIndex(t => t.id === id);
+            if (index === -1) return;
+            const t = currentTenders[index];
+            if (t.fileKey) await deleteTenderFile(t.fileKey);
+            currentTenders.splice(index, 1);
+            await persist();
+            renderDashboard(); renderTenderLog();
+            document.getElementById('rowCount').textContent = currentTenders.length;
+        }
+
+        function viewTender(id) {
+            const t = currentTenders.find(t => t.id === id);
+            if (!t) { alert('Tender not found'); return; }
+            let details = `📋 TENDER DETAILS\n\nID: ${t.id}\nClient: ${t.client}\nProject: ${t.project}\n`;
+            details += `Value: R${t.value.toLocaleString('en-ZA')}\nDeadline: ${t.deadline || 'N/A'}\nStatus: ${t.status}\n`;
+            details += `Manager: ${t.manager || 'N/A'}\nSource: ${t.source || 'N/A'}\nBid Bond: ${t.bond || 'N/A'}\n`;
+            details += `Site Visit: ${t.siteVisit || 'N/A'}\nQ&A Deadline: ${t.qaDeadline || 'N/A'}\nNotes: ${t.notes || 'None'}\n`;
+            details += t.fileName ? `\n📎 File: ${t.fileName} (${Math.round((t.fileSize || 0) / 1024)}KB)` : `\n📎 No file attached`;
+            alert(details);
+        }
+
+        function closeModal() { document.getElementById('modal').classList.remove('show'); pendingFileUpload = null; editingId = null; }
+        document.getElementById('modal').addEventListener('click', function (e) { if (e.target === this) closeModal(); });
+
+        // ============================================================
+        //  FILE HANDLING (row-level)
+        // ============================================================
+        function triggerFileUpload(tenderId) {
+            currentFileTarget = tenderId;
+            document.getElementById('rowFileInput').value = '';
+            document.getElementById('rowFileInput').click();
+        }
+        document.getElementById('rowFileInput').addEventListener('change', async function (e) {
+            const file = e.target.files[0];
+            if (!file || !currentFileTarget) return;
+            if (file.size > MAX_FILE_BYTES) { alert('File size exceeds the 3MB limit.'); this.value = ''; currentFileTarget = null; return; }
+            const tender = currentTenders.find(t => t.id === currentFileTarget);
+            if (!tender) { currentFileTarget = null; return; }
+            setGlobalLoading(true, 'Uploading file to OneDrive…');
+            try {
+                const buf = await file.arrayBuffer();
+                const key = await uploadTenderFile(tender.id, file.name, buf);
+                tender.fileName = file.name; tender.fileSize = file.size; tender.fileKey = key;
+                await persist();
+                renderTenderLog();
+            } catch (err) {
+                alert('❌ Upload failed: ' + err.message);
+            } finally {
+                setGlobalLoading(false);
+                currentFileTarget = null;
+            }
+        });
+        async function downloadFileClick(tenderId) {
+            const tender = currentTenders.find(t => t.id === tenderId);
+            if (!tender || !tender.fileKey) { alert('No file found to download'); return; }
+            setGlobalLoading(true, 'Fetching file from OneDrive…');
+            try {
+                const blob = await downloadTenderFile(tender.fileKey);
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(blob);
+                link.download = tender.fileName || 'document';
+                document.body.appendChild(link); link.click(); document.body.removeChild(link);
+                URL.revokeObjectURL(link.href);
+            } catch (err) {
+                alert('❌ Could not retrieve the file: ' + err.message);
+            } finally {
+                setGlobalLoading(false);
+            }
+        }
+        async function removeFile(tenderId) {
+            if (!confirm('Remove the uploaded file?')) return;
+            const tender = currentTenders.find(t => t.id === tenderId);
+            if (!tender) return;
+            if (tender.fileKey) await deleteTenderFile(tender.fileKey);
+            tender.fileName = ''; tender.fileSize = 0; tender.fileKey = '';
+            await persist();
+            renderTenderLog();
+        }
+
+        // ============================================================
+        //  ADMIN
+        // ============================================================
+        function openAdminPanel() {
+            document.getElementById('adminCompanyName').value = currentAppData.companyName || '';
+            document.getElementById('adminLogoPreview').innerHTML = currentAppData.logo ? `<img src="${currentAppData.logo}" alt="Logo" />` : `<i class="fas fa-hard-hat" style="font-size:1.5rem;color:#0a5c8c;"></i>`;
+            document.getElementById('adminModal').classList.add('show');
+        }
+        function closeAdminModal() { document.getElementById('adminModal').classList.remove('show'); }
+        function handleLogoUpload(input) {
+            const file = input.files[0];
+            if (!file) return;
+            if (file.size > MAX_LOGO_BYTES) { alert('Logo exceeds 300KB.'); input.value = ''; return; }
+            const reader = new FileReader();
+            reader.onload = e => { document.getElementById('adminLogoPreview').innerHTML = `<img src="${e.target.result}" alt="Logo" />`; };
+            reader.readAsDataURL(file);
+        }
+        async function removeLogo() {
+            if (!confirm('Remove the company logo?')) return;
+            currentAppData.logo = null;
+            document.getElementById('adminLogoPreview').innerHTML = `<i class="fas fa-hard-hat" style="font-size:1.5rem;color:#0a5c8c;"></i>`;
+            await persist();
+            document.getElementById('headerLogo').innerHTML = `<i class="fas fa-hard-hat"></i>`;
+        }
+        async function saveAdminSettings() {
+            const name = document.getElementById('adminCompanyName').value.trim();
+            const btn = document.getElementById('saveAdminBtn');
+            btn.disabled = true;
+            try {
+                if (name) currentAppData.companyName = name;
+                const preview = document.getElementById('adminLogoPreview').querySelector('img');
+                if (preview) currentAppData.logo = preview.src;
+                await persist();
+                document.getElementById('headerCompanyName').textContent = currentAppData.companyName;
+                document.getElementById('headerLogo').innerHTML = currentAppData.logo ? `<img src="${currentAppData.logo}" alt="Logo" />` : `<i class="fas fa-hard-hat"></i>`;
+                alert('✅ Settings saved!');
+                closeAdminModal();
+            } catch (err) {
+                alert('❌ Could not save settings: ' + err.message);
+            } finally {
+                btn.disabled = false;
+            }
+        }
+        document.getElementById('adminModal').addEventListener('click', function (e) { if (e.target === this) closeAdminModal(); });
+
+        // ============================================================
+        //  EXCEL IMPORT/EXPORT
+        // ============================================================
+        function exportExcel() {
+            const wb = XLSX.utils.book_new();
+            const companyName = currentAppData.companyName || 'Construction Co.';
+            const dashboardData = [
+                ['TENDER PIPELINE DASHBOARD'], ['Live summary - ZAR'], ['Company: ' + companyName], [],
+                ['Status', 'Count'],
+                ...Object.keys(STATUS_CLASS_MAP).map(s => [s, currentTenders.filter(t => t.status === s).length]),
+                ['TOTAL ACTIVE', currentTenders.filter(t => !['Won', 'Lost', 'Withdrawn'].includes(t.status)).length],
+                [], ['Key Metrics', ''],
+                ['Total est. value in pipeline (ZAR)', currentTenders.reduce((s, t) => s + t.value, 0)],
+                ['Tenders won (value ZAR)', currentTenders.filter(t => t.status === 'Won').reduce((s, t) => s + t.value, 0)],
+                [],
+                ["Note: attached files are not included in this export — use the app's per-tender download button to retrieve them."]
+            ];
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(dashboardData), 'Dashboard');
+            const logData = [['Tender ID', 'Client', 'Project Name', 'Est. Value (ZAR)', 'Submission Deadline', 'Days Left', 'Status', 'Bid Manager', 'Source', 'Bid Bond Req.', 'Site Visit Date', 'Q&A Deadline', 'File Name', 'Outcome Notes']];
+            currentTenders.forEach(t => {
+                const daysLeft = t.deadline ? Math.ceil((new Date(t.deadline) - new Date()) / 86400000) : '';
+                logData.push([t.id, t.client, t.project, t.value, t.deadline, daysLeft, t.status, t.manager || '', t.source || '', t.bond || '', t.siteVisit || '', t.qaDeadline || '', t.fileName || '', t.notes || '']);
+            });
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(logData), 'Tender Log');
+            XLSX.writeFile(wb, 'tender_tracker_export.xlsx');
+        }
+
+        function importExcel(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async function (e) {
+                try {
+                    const wb = XLSX.read(e.target.result, { type: 'array' });
+                    const logSheet = wb.Sheets['Tender Log'];
+                    if (!logSheet) { alert('No "Tender Log" sheet found!'); return; }
+                    const data = XLSX.utils.sheet_to_json(logSheet);
+                    if (!data.length) { alert('No data in Tender Log'); return; }
+                    const mapped = data.map(row => ({
+                        id: row['Tender ID'] || '', client: row['Client'] || '', project: row['Project Name'] || '',
+                        value: parseFloat(row['Est. Value (ZAR)']) || parseFloat(row['Est. Value ($)']) || 0,
+                        deadline: row['Submission Deadline'] ? new Date(row['Submission Deadline']).toISOString().split('T')[0] : '',
+                        status: row['Status'] || 'Sourced/Identified', manager: row['Bid Manager'] || '', source: row['Source'] || '',
+                        bond: row['Bid Bond Req.'] || '',
+                        siteVisit: row['Site Visit Date'] ? new Date(row['Site Visit Date']).toISOString().split('T')[0] : '',
+                        qaDeadline: row['Q&A Deadline'] ? new Date(row['Q&A Deadline']).toISOString().split('T')[0] : '',
+                        fileName: row['File Name'] || '', fileSize: 0, fileKey: '', notes: row['Outcome Notes'] || ''
+                    })).filter(t => t.id);
+                    if (!mapped.length) { alert('No valid tenders found.'); return; }
+                    currentTenders = mapped;
+                    setGlobalLoading(true, 'Saving imported data to OneDrive…');
+                    await persist();
+                    setGlobalLoading(false);
+                    renderDashboard(); renderTenderLog();
+                    document.getElementById('rowCount').textContent = currentTenders.length;
+                    alert(`✅ Imported ${currentTenders.length} tenders! (File attachments referenced in the sheet aren't re-uploaded — re-attach them per tender if needed.)`);
+                } catch (err) {
+                    alert('Error importing: ' + err.message);
+                }
+                event.target.value = '';
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        // ============================================================
+        //  TABS + SHORTCUTS
+        // ============================================================
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+            document.getElementById(tab).classList.add('active');
+            document.querySelector(`.tab-btn[data-tab="${tab}"]`).classList.add('active');
+        }
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && document.getElementById('modal').classList.contains('show')) closeModal();
+        });
+
+        // ============================================================
+        //  INIT
+        // ============================================================
+        async function init() {
+            setGlobalLoading(true, 'Starting up…');
+            try {
+                if (CLIENT_ID.startsWith("PASTE_YOUR")) {
+                    setGlobalLoading(false);
+                    showLoginError("This app hasn't been configured yet — see the setup guide to add your Azure Client ID in the code.");
+                    return;
+                }
+                await initMsal();
+                if (activeAccount) {
+                    await afterSignIn();
+                } else {
+                    document.getElementById('loginScreen').style.display = 'block';
+                    document.getElementById('mainApp').style.display = 'none';
+                }
+            } catch (err) {
+                console.error('Startup error:', err);
+                document.getElementById('loginScreen').style.display = 'block';
+                document.getElementById('mainApp').style.display = 'none';
+                showLoginError('Something went wrong starting up: ' + err.message);
+            } finally {
+                setGlobalLoading(false);
+            }
+
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('service-worker.js').catch(() => {});
+            }
+        }
+
+        // Safety net: never leave the user stuck behind the loading overlay
+        setTimeout(() => setGlobalLoading(false), 15000);
+
+        init();
+    </script>
+</body>
+</html>
